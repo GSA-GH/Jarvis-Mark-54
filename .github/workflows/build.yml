@@ -1,4 +1,4 @@
-name: Build APK from zip
+name: Build JARVIS APK from zip
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
         run: |
           mkdir work
           for z in ./*.zip; do unzip -q "$z" -d work; done
-          PROJECT=$(dirname "$(find work -name settings.gradle.kts | head -1)")
+          PROJECT=$(dirname "$(find work -name gradlew | head -1)")
           echo "Project folder: $PROJECT"
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
 
@@ -23,30 +23,26 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Android SDK parts (platform 36, NDK 27, CMake 3.22.1)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
 
-      - name: Download Vosk voice model
+      - name: Build debug APK (Gradle downloads the Vosk voice model)
         run: |
           cd "$PROJECT"
-          mkdir -p app/src/main/assets
-          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
-          unzip -q model.zip
-          mv vosk-model-small-en-us-0.15 app/src/main/assets/model
-          rm model.zip
-
-      - name: Build debug APK
-        run: |
-          cd "$PROJECT"
-          gradle assembleDebug --no-daemon --stacktrace
+          chmod +x gradlew
+          ./gradlew assembleGithubDebug --no-daemon --stacktrace
 
       - name: Collect APK
         run: |
           mkdir -p out
-          cp "$PROJECT"/app/build/outputs/apk/debug/*.apk out/
+          cp "$PROJECT"/app/build/outputs/apk/github/debug/*.apk out/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-MARK54-debug-apk
+          name: JARVIS-Mark54-apk
           path: out/*.apk
